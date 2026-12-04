@@ -8,12 +8,48 @@ import type {
   PixelShaderParams,
 } from '../store/useEditorStore';
 import type { CapturedFrame, IPixelEngine, PixelEngineOptions } from '../types/engine';
+import { getPaletteRgb, hexToNormalizedRgb } from './palettes';
 import { createProceduralDemo } from './ProceduralDemo';
+import blitFragment from './shaders/blit.frag.glsl?raw';
+import fullscreenVertex from './shaders/fullscreen.vert.glsl?raw';
+import pixelPostFragment from './shaders/pixelPost.frag.glsl?raw';
 
 export type { CapturedFrame, IPixelEngine, PixelEngineOptions } from '../types/engine';
 
 const MODEL_HEIGHT = 2;
 const FRUSTUM_PADDING = 1.2;
+const POST_MODE = { final: 0, raw: 1, outline: 2, normal: 3 } as const;
+type PreviewChannel = keyof typeof POST_MODE;
+
+function createTargets(size: PixelShaderParams['resolution']) {
+  const options = {
+    format: THREE.RGBAFormat,
+    minFilter: THREE.NearestFilter,
+    magFilter: THREE.NearestFilter,
+    generateMipmaps: false,
+    samples: 0,
+  };
+  return {
+    sceneTarget: new THREE.WebGLRenderTarget(size, size, {
+      ...options,
+      depthTexture: new THREE.DepthTexture(size, size, THREE.UnsignedShortType),
+    }),
+    normalTarget: new THREE.WebGLRenderTarget(size, size, options),
+    postTarget: new THREE.WebGLRenderTarget(size, size, { ...options, depthBuffer: false }),
+  };
+}
+
+function fullscreenMaterial(fragmentShader: string, uniforms: Record<string, THREE.IUniform>) {
+  return new THREE.RawShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    vertexShader: fullscreenVertex,
+    fragmentShader,
+    uniforms,
+    depthTest: false,
+    depthWrite: false,
+    blending: THREE.NoBlending,
+  });
+}
 
 function directionAt(yawDeg: number, pitchDeg: number) {
   const yaw = THREE.MathUtils.degToRad(yawDeg);
@@ -66,8 +102,32 @@ export class PixelEngine implements IPixelEngine {
   private readonly ambient = new THREE.AmbientLight(0xffffff);
   private readonly model = new THREE.Group();
   private readonly resizeObserver: ResizeObserver;
+  private readonly normalMaterial = new THREE.MeshNormalMaterial();
+  private readonly passScene = new THREE.Scene();
+  private readonly passCamera = new THREE.Camera();
+  private readonly postUniforms = {
+    tColor: { value: null as THREE.Texture | null },
+    tNormal: { value: null as THREE.Texture | null },
+    uResolution: { value: new THREE.Vector2() },
+    uAlphaThreshold: { value: 0.5 },
+    uOutlineEnabled: { value: true },
+    uOutlineColor: { value: new THREE.Vector3() },
+    uOutlineThickness: { value: 1 },
+    uInnerEdgeStrength: { value: 0 },
+    uDitherStrength: { value: 0 },
+    uColorSteps: { value: 8 },
+    uPaletteSize: { value: 0 },
+    uPalette: { value: new Float32Array(64 * 3) },
+    uOutputMode: { value: 0 },
+  };
+  private readonly blitUniforms = { tFrame: { value: null as THREE.Texture | null } };
+  private readonly postMaterial = fullscreenMaterial(pixelPostFragment, this.postUniforms);
+  private readonly blitMaterial = fullscreenMaterial(blitFragment, this.blitUniforms);
+  private readonly triangle = new THREE.Mesh(new THREE.BufferGeometry(), this.postMaterial);
+  private readonly bufferSize = new THREE.Vector2();
+  private targets: ReturnType<typeof createTargets>;
+  private debugChannel: DebugChannel = 'final';
   private cameraParams: CameraRigParams;
-  private aspect = 1;
   private boundsRadius = MODEL_HEIGHT / 2;
   private ownedObjects: THREE.Object3D[] = [];
   private mixer: THREE.AnimationMixer | null = null;
@@ -87,10 +147,18 @@ export class PixelEngine implements IPixelEngine {
       alpha: true,
       preserveDrawingBuffer: false,
     });
+    this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.domElement.className = 'viewport-canvas';
     this.renderer.domElement.setAttribute('aria-label', '3D 模型预览');
     options.container.append(this.renderer.domElement);
+
+    this.targets = createTargets(options.initialState.shader.resolution);
+    this.triangle.geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+      -1, -1, 0, 3, -1, 0, -1, 3, 0,
+    ], 3));
+    this.triangle.frustumCulled = false;
+    this.passScene.add(this.triangle);
 
     this.scene.add(this.model, this.key, this.ambient);
     this.syncLighting(options.initialState.lighting);
@@ -222,10 +290,10 @@ export class PixelEngine implements IPixelEngine {
     this.camera.lookAt(target);
 
     const halfFrame = this.boundsRadius * FRUSTUM_PADDING;
-    this.camera.right = halfFrame * Math.max(1, this.aspect);
-    this.camera.left = -this.camera.right;
-    this.camera.top = halfFrame * Math.max(1, 1 / this.aspect);
-    this.camera.bottom = -this.camera.top;
+    this.camera.right = halfFrame;
+    this.camera.left = -halfFrame;
+    this.camera.top = halfFrame;
+    this.camera.bottom = -halfFrame;
     this.camera.far = distance * 2;
     this.camera.zoom = params.zoom;
     this.camera.updateProjectionMatrix();
@@ -239,16 +307,41 @@ export class PixelEngine implements IPixelEngine {
     this.needsRender = true;
   }
 
-  // Day 2: pixel post-processing and the debug quad.
-  syncShader(_params: PixelShaderParams): void {}
-  setDebugChannel(_channel: DebugChannel): void {}
+  syncShader(params: PixelShaderParams): void {
+    if (this.targets.sceneTarget.width !== params.resolution) {
+      this.disposeTargets();
+      this.targets = createTargets(params.resolution);
+    }
+
+    const uniforms = this.postUniforms;
+    uniforms.tColor.value = this.targets.sceneTarget.texture;
+    uniforms.tNormal.value = this.targets.normalTarget.texture;
+    this.blitUniforms.tFrame.value = this.targets.postTarget.texture;
+    uniforms.uResolution.value.setScalar(params.resolution);
+    uniforms.uAlphaThreshold.value = params.alphaThreshold;
+    uniforms.uOutlineEnabled.value = params.outlineEnabled;
+    uniforms.uOutlineColor.value.fromArray(hexToNormalizedRgb(params.outlineColor));
+    uniforms.uOutlineThickness.value = params.outlineThickness;
+    uniforms.uInnerEdgeStrength.value = params.innerEdgeStrength;
+    uniforms.uDitherStrength.value = params.ditherStrength;
+    uniforms.uColorSteps.value = params.colorSteps;
+
+    const colors = getPaletteRgb(params.paletteId);
+    uniforms.uPaletteSize.value = colors.length;
+    for (const [index, rgb] of colors.entries()) uniforms.uPalette.value.set(rgb, index * 3);
+    this.needsRender = true;
+  }
+
+  setDebugChannel(channel: DebugChannel): void {
+    this.debugChannel = channel;
+    this.needsRender = true;
+  }
 
   resize(width: number, height: number): void {
     if (width <= 0 || height <= 0) return;
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(Math.round(width), Math.round(height), false);
-    this.aspect = width / height;
-    this.syncCamera(this.cameraParams);
+    this.needsRender = true;
   }
 
   // Day 3: deterministic offscreen capture for SpriteExporter.
@@ -267,10 +360,77 @@ export class PixelEngine implements IPixelEngine {
     }
 
     if (this.needsRender) {
-      this.renderer.render(this.scene, this.camera);
+      this.renderPreview();
       this.needsRender = false;
     }
   };
+
+  private renderPreview(): void {
+    const renderer = this.renderer;
+    renderer.setRenderTarget(this.targets.sceneTarget);
+    renderer.clear();
+    renderer.render(this.scene, this.camera);
+
+    if (this.postUniforms.uInnerEdgeStrength.value > 0 || this.debugChannel === 'normal' || this.debugChannel === 'quad') {
+      renderer.setRenderTarget(this.targets.normalTarget);
+      renderer.clear();
+      this.scene.overrideMaterial = this.normalMaterial;
+      try {
+        renderer.render(this.scene, this.camera);
+      } finally {
+        this.scene.overrideMaterial = null;
+      }
+    }
+
+    renderer.setRenderTarget(null);
+    renderer.clear();
+    renderer.getDrawingBufferSize(this.bufferSize);
+
+    if (this.debugChannel === 'quad') {
+      // Reuse the post target for each debug pass and leave the final pixels in it.
+      this.drawChannel('raw', 0, 1, 2);
+      this.drawChannel('outline', 0, 0, 2);
+      this.drawChannel('normal', 1, 0, 2);
+      this.drawChannel('final', 1, 1, 2);
+    } else {
+      this.drawChannel(this.debugChannel, 0, 0, 1);
+      if (this.debugChannel !== 'final') this.renderPost('final');
+    }
+
+    renderer.setRenderTarget(null);
+  }
+
+  private renderPost(channel: PreviewChannel): void {
+    this.postUniforms.uOutputMode.value = POST_MODE[channel];
+    this.triangle.material = this.postMaterial;
+    this.renderer.setRenderTarget(this.targets.postTarget);
+    this.renderer.clear(true, false, false);
+    this.renderer.render(this.passScene, this.passCamera);
+  }
+
+  private drawChannel(channel: PreviewChannel, column: number, row: number, grid: 1 | 2): void {
+    this.renderPost(channel);
+
+    const renderer = this.renderer;
+    const cellWidth = this.bufferSize.x / grid;
+    const cellHeight = this.bufferSize.y / grid;
+    const side = Math.floor(Math.min(cellWidth, cellHeight));
+    const resolution = this.targets.postTarget.width;
+    const scale = Math.floor(side / resolution);
+    const size = scale > 0 ? scale * resolution : side;
+    const x = Math.floor((column + 0.5) * cellWidth - size / 2);
+    const y = Math.floor((row + 0.5) * cellHeight - size / 2);
+    const ratio = renderer.getPixelRatio();
+
+    renderer.setRenderTarget(null);
+    renderer.setViewport(x / ratio, y / ratio, size / ratio, size / ratio);
+    this.triangle.material = this.blitMaterial;
+    renderer.render(this.passScene, this.passCamera);
+  }
+
+  private disposeTargets(): void {
+    for (const target of Object.values(this.targets)) target.dispose();
+  }
 
   private releaseModel(): void {
     if (this.mixer) {
@@ -292,6 +452,11 @@ export class PixelEngine implements IPixelEngine {
     this.renderer.setAnimationLoop(null);
     this.resizeObserver.disconnect();
     this.releaseModel();
+    this.disposeTargets();
+    this.normalMaterial.dispose();
+    this.triangle.geometry.dispose();
+    this.postMaterial.dispose();
+    this.blitMaterial.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();

@@ -24,7 +24,7 @@ export function LeftPanel({ onImport, onLoadDemo }: LeftPanelProps) {
   const applyCameraPreset = useEditorStore((state) => state.applyCameraPreset);
 
   return (
-    <aside className="editor-panel left-panel" aria-label="素材与预设">
+    <aside className="editor-panel left-panel overflow-y-auto" aria-label="素材与预设">
       <h2 className="panel-title">素材与预设</h2>
 
       <section className="panel-section">

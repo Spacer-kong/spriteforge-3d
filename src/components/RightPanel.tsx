@@ -1,6 +1,7 @@
 import { Camera, Grid2X2, Layers, Palette, Sun } from 'lucide-react';
+import { PALETTES } from '../core/palettes';
 import { useEditorStore } from '../store/useEditorStore';
-import type { EditorState } from '../store/useEditorStore';
+import type { EditorState, PixelResolution } from '../store/useEditorStore';
 
 interface SliderFieldProps {
   label: string;
@@ -39,6 +40,8 @@ const BACKGROUNDS: Record<EditorState['bgMode'], string> = {
   green: '绿幕',
 };
 
+const RESOLUTIONS = [32, 48, 64, 96, 128, 256] as const satisfies readonly PixelResolution[];
+
 export function RightPanel() {
   const camera = useEditorStore((state) => state.camera);
   const lighting = useEditorStore((state) => state.lighting);
@@ -46,9 +49,10 @@ export function RightPanel() {
   const shader = useEditorStore((state) => state.shader);
   const updateCamera = useEditorStore((state) => state.updateCamera);
   const updateLighting = useEditorStore((state) => state.updateLighting);
+  const updateShader = useEditorStore((state) => state.updateShader);
 
   return (
-    <aside className="editor-panel right-panel" aria-label="预览参数">
+    <aside className="editor-panel right-panel overflow-y-auto" aria-label="预览参数">
       <h2 className="panel-title">预览参数</h2>
 
       <section className="panel-section">
@@ -92,21 +96,58 @@ export function RightPanel() {
         </div>
       </section>
 
-      <fieldset className="panel-section pending-section" disabled>
-        <h3 className="section-title"><Grid2X2 size={15} /> 像素 <span>Day 2 接入</span></h3>
-        <label className="disabled-field">
+      <section className="panel-section">
+        <h3 className="section-title"><Grid2X2 size={15} /> 像素</h3>
+        <label className="setting-row">
           输出分辨率
-          <select aria-label="输出分辨率"><option>{shader.resolution} × {shader.resolution}</option></select>
+          <select
+            aria-label="输出分辨率"
+            value={shader.resolution}
+            onChange={(event) => updateShader({ resolution: Number(event.currentTarget.value) as PixelResolution })}
+          >
+            {RESOLUTIONS.map((size) => <option value={size} key={size}>{size} × {size}</option>)}
+          </select>
         </label>
-      </fieldset>
+        <label className="setting-row">
+          色板
+          <select aria-label="色板" value={shader.paletteId} onChange={(event) => updateShader({ paletteId: event.currentTarget.value })}>
+            {Object.entries(PALETTES).map(([id, { label }]) => <option value={id} key={id}>{label}</option>)}
+          </select>
+        </label>
+        <SliderField label="色阶数" min={2} max={16} value={shader.colorSteps}
+          onChange={(colorSteps) => updateShader({ colorSteps })} />
+        <SliderField label="Bayer 抖动强度" min={0} max={1} step={0.01} value={shader.ditherStrength}
+          onChange={(ditherStrength) => updateShader({ ditherStrength })} />
+      </section>
 
-      <fieldset className="panel-section pending-section" disabled>
-        <h3 className="section-title"><Palette size={15} /> Shader <span>Day 2 接入</span></h3>
-        <label className="disabled-field">
+      <section className="panel-section">
+        <h3 className="section-title"><Palette size={15} /> Shader</h3>
+        <label className="setting-row">
           外轮廓
-          <input aria-label="外轮廓" type="checkbox" checked={shader.outlineEnabled} readOnly />
+          <input aria-label="外轮廓" type="checkbox" checked={shader.outlineEnabled}
+            onChange={(event) => updateShader({ outlineEnabled: event.currentTarget.checked })} />
         </label>
-      </fieldset>
+        <label className="setting-row">
+          描边颜色
+          <input aria-label="描边颜色" type="color" value={shader.outlineColor}
+            onChange={(event) => updateShader({ outlineColor: event.currentTarget.value })} />
+        </label>
+        <label className="setting-row">
+          描边粗细
+          <select
+            aria-label="描边粗细"
+            value={shader.outlineThickness}
+            onChange={(event) => updateShader({ outlineThickness: event.currentTarget.value === '2' ? 2 : 1 })}
+          >
+            <option value={1}>1 px</option>
+            <option value={2}>2 px</option>
+          </select>
+        </label>
+        <SliderField label="内部结构线强度" min={0} max={1} step={0.01} value={shader.innerEdgeStrength}
+          onChange={(innerEdgeStrength) => updateShader({ innerEdgeStrength })} />
+        <SliderField label="Alpha 阈值" min={0.1} max={0.9} step={0.01} value={shader.alphaThreshold}
+          onChange={(alphaThreshold) => updateShader({ alphaThreshold })} />
+      </section>
     </aside>
   );
 }

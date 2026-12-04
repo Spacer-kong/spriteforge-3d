@@ -84,6 +84,8 @@ export const Viewport = forwardRef<ViewportHandle>(function Viewport(_props, ref
   const [engineError, setEngineError] = useState('');
   const bgMode = useEditorStore((state) => state.bgMode);
   const zoom = useEditorStore((state) => state.camera.zoom);
+  const debugChannel = useEditorStore((state) => state.debugChannel);
+  const resolution = useEditorStore((state) => state.shader.resolution);
 
   useEffect(() => {
     const container = canvasHost.current;
@@ -215,10 +217,10 @@ export const Viewport = forwardRef<ViewportHandle>(function Viewport(_props, ref
   }
 
   return (
-    <section className="viewport" aria-label="模型预览">
+    <section className="viewport min-w-0 flex-1" aria-label="模型预览">
       <header className="viewport-toolbar">
         <h2><Scan size={16} /> 实时预览</h2>
-        <span>正交相机 <b>{zoom.toFixed(2)}×</b></span>
+        <span>{resolution} × {resolution} <b>{zoom.toFixed(2)}×</b></span>
       </header>
       <div
         ref={stage}
@@ -235,7 +237,20 @@ export const Viewport = forwardRef<ViewportHandle>(function Viewport(_props, ref
         onPointerMove={orbit}
         onLostPointerCapture={() => { pointer.current = null; }}
       >
-        <div ref={canvasHost} className="canvas-host" data-bg={bgMode} />
+        <div className="canvas-frame">
+          <div ref={canvasHost} className="canvas-host" data-bg={bgMode} />
+          {debugChannel === 'quad' && (
+            <div className="quad-labels">
+              <span>Raw · 原图</span>
+              <span>Final · 成图</span>
+              <span>Outline · 描边</span>
+              <span>Normal · 法线</span>
+            </div>
+          )}
+          <div className="debug-indicator" role="status">
+            <kbd>D</kbd> {debugChannel === 'quad' ? '四宫格' : '调试'}
+          </div>
+        </div>
         {engineError && <div className="stage-notice" role="alert">{engineError}</div>}
         {error && !dropping && <div className="stage-notice error-notice" role="alert">{error}</div>}
         {loading && <div className="stage-notice" role="status">正在读取模型…</div>}
