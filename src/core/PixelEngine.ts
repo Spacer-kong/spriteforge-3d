@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { AppError } from '../i18n/errors';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type {
   AnimationClipMeta,
@@ -150,7 +151,6 @@ export class PixelEngine implements IPixelEngine {
     this.renderer.autoClear = false;
     this.renderer.setClearColor(0x000000, 0);
     this.renderer.domElement.className = 'viewport-canvas';
-    this.renderer.domElement.setAttribute('aria-label', '3D 模型预览');
     options.container.append(this.renderer.domElement);
 
     this.targets = createTargets(options.initialState.shader.resolution);
@@ -188,7 +188,7 @@ export class PixelEngine implements IPixelEngine {
   }
 
   async loadModelFromFile(file: File, companions: readonly File[] = []) {
-    if (!/\.(glb|gltf)$/i.test(file.name)) throw new Error('请选择 .glb 或 .gltf 模型文件。');
+    if (!/\.(glb|gltf)$/i.test(file.name)) throw new AppError('errorChooseModel');
 
     const request = ++this.loadRequest;
     const manager = new THREE.LoadingManager();
@@ -202,7 +202,7 @@ export class PixelEngine implements IPixelEngine {
       const asset = byName.get(filename);
       if (!asset) {
         missingAsset = filename;
-        throw new Error(`缺少资源文件 ${filename}，请和模型一同导入。`);
+        throw new AppError('errorMissingResource', filename);
       }
 
       const existing = objectUrls.get(asset);
@@ -219,9 +219,9 @@ export class PixelEngine implements IPixelEngine {
 
       try {
         if (this.disposed || request !== this.loadRequest) {
-          throw new DOMException('加载已取消', 'AbortError');
+          throw new DOMException('Loading canceled', 'AbortError');
         }
-        if (missingAsset) throw new Error(`缺少资源文件 ${missingAsset}，请和模型一同导入。`);
+        if (missingAsset) throw new AppError('errorMissingResource', missingAsset);
 
         this.replaceModel(scene, animations, roots);
         return { name: file.name.replace(/\.(glb|gltf)$/i, ''), clips: this.clipMetadata };
@@ -238,7 +238,7 @@ export class PixelEngine implements IPixelEngine {
     const bounds = new THREE.Box3().setFromObject(root);
     const size = bounds.getSize(new THREE.Vector3());
     if (size.y <= 0 || !Number.isFinite(size.length())) {
-      throw new Error('模型没有可用于自动取景的有效高度。');
+      throw new AppError('errorModelHeight');
     }
 
     const center = bounds.getCenter(new THREE.Vector3());
@@ -347,9 +347,9 @@ export class PixelEngine implements IPixelEngine {
   captureFrame({ clipIndex, timeSeconds, yawDeg, mode }: Parameters<IPixelEngine['captureFrame']>[0]): CapturedFrame {
     const mixer = this.mixer;
     const clip = this.clips[clipIndex];
-    if (!mixer || this.disposed) throw new Error('当前没有可导出的模型。');
-    if (!clip && !(clipIndex === -1 && this.clips.length === 0)) throw new Error('找不到要导出的动画片段。');
-    if (!Number.isFinite(timeSeconds) || !Number.isFinite(yawDeg)) throw new Error('抓帧时间或角度无效。');
+    if (!mixer || this.disposed) throw new AppError('errorNoModel');
+    if (!clip && !(clipIndex === -1 && this.clips.length === 0)) throw new AppError('errorClip');
+    if (!Number.isFinite(timeSeconds) || !Number.isFinite(yawDeg)) throw new AppError('errorPose');
 
     const previousAction = this.action;
     const previousTime = previousAction?.time ?? 0;

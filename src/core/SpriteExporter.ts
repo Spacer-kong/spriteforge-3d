@@ -1,5 +1,6 @@
-import { GIFEncoder, applyPalette, quantize } from 'gifenc';
-import JSZip from 'jszip';
+import { AppError } from '../i18n/errors';
+import { hasStoredProLicense, requiresPro } from './license';
+import type { ExportKind } from './license';
 import type { AnimationClipMeta, ExportParams, PixelResolution } from '../store/useEditorStore';
 import type { IPixelEngine } from '../types/engine';
 
@@ -60,7 +61,7 @@ function atlasCanvas(width: number, height: number) {
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d', { colorSpace: 'srgb', willReadFrequently: true });
-  if (!context) throw new Error('无法创建图集画布。');
+  if (!context) throw new AppError('errorCanvas');
   context.imageSmoothingEnabled = false;
   return context;
 }
@@ -78,7 +79,7 @@ export async function createSpriteAtlas(
   const height = size * directions;
   const passes = includeNormalMap ? 2 : 1;
   if (width > 32767 || width * height * passes > 64 * 1024 * 1024) {
-    throw new Error('图集超出浏览器画布预算。降低分辨率、FPS 或方向数后可重新生成。');
+    throw new AppError('errorAtlasBudget');
   }
 
   const report = reportProgress(framesPerDirection * directions, job);
@@ -92,7 +93,7 @@ export async function createSpriteAtlas(
     for (let column = 0; column < framesPerDirection; column++) {
       const options = { clipIndex, timeSeconds: column / fps, yawDeg: yaw };
       const pixels = engine.captureFrame({ ...options, mode: 'pixelated' });
-      if (pixels.width !== size || pixels.height !== size) throw new Error('预览分辨率已变化，请重新生成。');
+      if (pixels.width !== size || pixels.height !== size) throw new AppError('errorResolutionChanged');
       image.data.set(pixels.rgba);
       color.putImageData(image, column * size, row * size);
       if (normal) {
@@ -148,12 +149,14 @@ export function createAtlasMetadata(atlas: SpriteAtlas, format: ExportParams['at
 
 export function encodePng(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob(
-    (blob) => blob ? resolve(blob) : reject(new Error('无法编码图集 PNG。')),
+    (blob) => blob ? resolve(blob) : reject(new AppError('errorPng')),
     'image/png',
   ));
 }
 
 export async function encodeZip(atlas: SpriteAtlas, config: ExportParams, job: ExportJob = {}): Promise<Blob> {
+  job.signal?.throwIfAborted();
+  const { default: JSZip } = await import('jszip');
   job.signal?.throwIfAborted();
   const zip = new JSZip();
   const [color, normal] = await Promise.all([encodePng(atlas.color), atlas.normal && encodePng(atlas.normal)]);
@@ -171,7 +174,7 @@ export async function encodeZip(atlas: SpriteAtlas, config: ExportParams, job: E
   });
 }
 
-function gifPalette(pixels: Uint8ClampedArray, transparent: boolean) {
+function gifPalette(pixels: Uint8ClampedArray, transparent: boolean, { applyPalette, quantize }: typeof import('gifenc')) {
   const maxColors = transparent ? 255 : 256;
   const opaque = new Uint8Array(pixels.length);
   const exact = new Map<number, number[]>();
@@ -228,16 +231,18 @@ function scaleIndexes(indexes: Uint8Array, size: number, scale: GifSettings['sca
 export async function encodeGif(atlas: SpriteAtlas, settings: GifSettings, job: ExportJob = {}): Promise<Blob> {
   const { direction, scale, background } = settings;
   const { framesPerDirection, size, fps } = atlas;
-  if (atlas.angles[direction] === undefined) throw new Error('请选择有效的 GIF 方向。');
+  if (atlas.angles[direction] === undefined) throw new AppError('errorGifDirection');
   const context = atlas.color.getContext('2d');
-  if (!context) throw new Error('无法读取 GIF 源图集。');
-  const gif = GIFEncoder();
+  if (!context) throw new AppError('errorGifSource');
+  const encoder = await import('gifenc');
+  job.signal?.throwIfAborted();
+  const gif = encoder.GIFEncoder();
   const transparent = background === 'transparent';
   const report = reportProgress(framesPerDirection, job);
   await report(0);
   for (let frame = 0; frame < framesPerDirection; frame++) {
     const { data } = context.getImageData(frame * size, direction * size, size, size);
-    const { indexes, colors } = gifPalette(data, transparent);
+    const { indexes, colors } = gifPalette(data, transparent, encoder);
     const delay = 10 * (Math.round((frame + 1) * 100 / fps) - Math.round(frame * 100 / fps));
     gif.writeFrame(scaleIndexes(indexes, size, scale), size * scale, size * scale, {
       palette: colors, delay, repeat: 0, transparent, transparentIndex: 0, dispose: transparent ? 2 : 1,
@@ -246,6 +251,29 @@ export async function encodeGif(atlas: SpriteAtlas, settings: GifSettings, job: 
   }
   gif.finish();
   return new Blob([gif.bytes()], { type: 'image/gif' });
+}
+
+export async function prepareDownload(
+  kind: ExportKind,
+  atlas: SpriteAtlas,
+  config: ExportParams,
+  gif: GifSettings,
+  job: ExportJob,
+): Promise<{ blob: Blob; name: string } | null> {
+  const actual = {
+    ...config,
+    directions: atlas.angles.length as ExportParams['directions'],
+    includeNormalMap: Boolean(atlas.normal),
+  };
+  const locked = requiresPro(kind, actual);
+  if (locked && !hasStoredProLicense()) return null;
+  const [blob, name] = kind === 'zip'
+    ? [await encodeZip(atlas, actual, job), `${atlas.baseName}.zip`]
+    : kind === 'png'
+      ? [await encodePng(atlas.color), `${atlas.baseName}_sheet.png`]
+      : [await encodeGif(atlas, gif, job), `${atlas.baseName}_dir${gif.direction}.gif`];
+  job.signal?.throwIfAborted();
+  return locked && !hasStoredProLicense() ? null : { blob, name };
 }
 
 export function downloadBlob(blob: Blob, filename: string): void {

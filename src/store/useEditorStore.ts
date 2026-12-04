@@ -1,4 +1,6 @@
 import { create } from 'zustand';
+import { hasStoredProLicense } from '../core/license';
+import type { Language } from '../i18n/translations';
 
 export type CameraPreset = 'side' | 'isometric' | 'topdown' | 'front';
 export type ExportDirections = 1 | 4 | 8;
@@ -47,6 +49,7 @@ export interface ExportParams {
 
 export interface EditorState {
   modelName: string;
+  isDemo: boolean;
   clips: AnimationClipMeta[];
   activeClipIndex: number;
   isPlaying: boolean;
@@ -61,8 +64,10 @@ export interface EditorState {
   bgMode: 'checker' | 'dark' | 'green';
   debugChannel: DebugChannel;
   isProUnlocked: boolean;
+  language: Language;
 
-  setModelMeta: (name: string, clips: AnimationClipMeta[]) => void;
+  setModelMeta: (name: string, clips: AnimationClipMeta[], isDemo?: boolean) => void;
+  setLanguage: (language: Language) => void;
   setActiveClip: (index: number) => void;
   setPlaying: (playing: boolean) => void;
   setCurrentTime: (time: number) => void;
@@ -99,28 +104,49 @@ const defaults = {
     alphaThreshold: 0.5,
   },
   lighting: { keyAzimuthDeg: 28, keyElevationDeg: 48, keyIntensity: 2.1, ambientIntensity: 0.85 },
-  exportConfig: { fps: 12, directions: 4, includeNormalMap: false, includeJsonAtlas: true, atlasFormat: 'generic' },
+  exportConfig: { fps: 12, directions: 1, includeNormalMap: false, includeJsonAtlas: true, atlasFormat: 'generic' },
   bgMode: 'checker',
   debugChannel: 'final',
-  isProUnlocked: false,
 } satisfies Pick<EditorState,
   'isPlaying' | 'playbackSpeed' | 'currentTime' | 'camera' | 'shader' |
-  'lighting' | 'exportConfig' | 'bgMode' | 'debugChannel' | 'isProUnlocked'
+  'lighting' | 'exportConfig' | 'bgMode' | 'debugChannel'
 >;
+
+const LANGUAGE_KEY = 'spriteforge.language';
+
+function readLanguage(): Language {
+  try {
+    return localStorage.getItem(LANGUAGE_KEY) === 'zh' ? 'zh' : 'en';
+  } catch {
+    return 'en';
+  }
+}
 
 export const useEditorStore = create<EditorState>()((set) => ({
   ...defaults,
+  language: readLanguage(),
+  isProUnlocked: hasStoredProLicense(),
   modelName: '',
+  isDemo: false,
   clips: [],
   activeClipIndex: -1,
 
-  setModelMeta: (modelName, clips) => set({
+  setModelMeta: (modelName, clips, isDemo = false) => set({
     modelName,
+    isDemo,
     clips,
     activeClipIndex: clips.length ? 0 : -1,
     isPlaying: clips.length > 0,
     currentTime: 0,
   }),
+  setLanguage: (language) => {
+    try {
+      localStorage.setItem(LANGUAGE_KEY, language);
+    } catch {
+      // The current tab can still switch languages when storage is unavailable.
+    }
+    set({ language });
+  },
   setActiveClip: (index) => set((state) =>
     state.clips[index] && index !== state.activeClipIndex
       ? { activeClipIndex: index, currentTime: 0 }

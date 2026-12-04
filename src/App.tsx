@@ -1,16 +1,25 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Box, Download } from 'lucide-react';
-import { ExportModal } from './components/ExportModal';
 import { LeftPanel } from './components/LeftPanel';
 import { RightPanel } from './components/RightPanel';
 import { Viewport } from './components/Viewport';
 import type { ViewportHandle } from './components/Viewport';
+import { useTranslations } from './i18n/translations';
 import { useEditorStore } from './store/useEditorStore';
 
+const ExportModal = lazy(() => import('./components/ExportModal').then(({ ExportModal }) => ({ default: ExportModal })));
+
 export default function App() {
+  const t = useTranslations();
+  const language = useEditorStore((state) => state.language);
+  const setLanguage = useEditorStore((state) => state.setLanguage);
   const viewport = useRef<ViewportHandle>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const modelReady = useEditorStore((state) => Boolean(state.modelName));
+
+  useEffect(() => {
+    document.documentElement.lang = language === 'zh' ? 'zh-CN' : 'en';
+  }, [language]);
 
   useEffect(() => {
     function handleShortcut(event: KeyboardEvent) {
@@ -39,9 +48,16 @@ export default function App() {
           <div className="app-icon"><Box size={20} strokeWidth={2.2} /></div>
           <h1>SpriteForge <span>3D</span></h1>
         </div>
-        <button type="button" className="export-trigger" disabled={!modelReady} onClick={() => setExportOpen(true)}>
-          <Download size={16} /> 导出精灵图
-        </button>
+        <div className="header-actions">
+          <div className="language-switch" role="group" aria-label={t.language}>
+            <button type="button" lang="en" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
+            <span aria-hidden="true">/</span>
+            <button type="button" lang="zh-CN" aria-pressed={language === 'zh'} onClick={() => setLanguage('zh')}>中文</button>
+          </div>
+          <button type="button" className="export-trigger" disabled={!modelReady} onClick={() => setExportOpen(true)}>
+            <Download size={16} /> {t.exportSprites}
+          </button>
+        </div>
       </header>
 
       <main className="editor-grid">
@@ -52,7 +68,11 @@ export default function App() {
         <Viewport ref={viewport} />
         <RightPanel />
       </main>
-      {exportOpen && viewport.current && <ExportModal engine={viewport.current} onClose={() => setExportOpen(false)} />}
+      {exportOpen && viewport.current && (
+        <Suspense fallback={<div className="export-loading" role="status">{t.generatingAtlas}</div>}>
+          <ExportModal engine={viewport.current} onClose={() => setExportOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

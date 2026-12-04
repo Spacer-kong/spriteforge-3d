@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-export const DEMO_NAME = '低模骑士';
+export const DEMO_NAME = 'Low-poly knight';
 
 export function createProceduralDemo() {
   const root = new THREE.Group();

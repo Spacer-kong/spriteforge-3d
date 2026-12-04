@@ -1,7 +1,9 @@
-import { Camera, Grid2X2, Layers, Palette, Sun } from 'lucide-react';
+import { Camera, Grid2X2, Layers, Palette, Sun, WandSparkles } from 'lucide-react';
 import { PALETTES } from '../core/palettes';
 import { useEditorStore } from '../store/useEditorStore';
-import type { EditorState, PixelResolution } from '../store/useEditorStore';
+import type { PixelResolution, PixelShaderParams } from '../store/useEditorStore';
+import { STYLE_PRESETS } from '../core/stylePresets';
+import { useTranslations } from '../i18n/translations';
 
 interface SliderFieldProps {
   label: string;
@@ -34,15 +36,15 @@ function SliderField({ label, min, max, step = 1, value, unit = '', onChange }: 
   );
 }
 
-const BACKGROUNDS: Record<EditorState['bgMode'], string> = {
-  checker: '棋盘',
-  dark: '深色',
-  green: '绿幕',
-};
+const BACKGROUNDS = ['checker', 'dark', 'green'] as const;
+const STYLE_DETAILS = {
+  classicRpg: 'classicDetails', gameBoy: 'gameBoyDetails', hdPixel: 'hdDetails', cleanRaw: 'cleanDetails',
+} as const;
 
 const RESOLUTIONS = [32, 48, 64, 96, 128, 256] as const satisfies readonly PixelResolution[];
 
 export function RightPanel() {
+  const t = useTranslations();
   const camera = useEditorStore((state) => state.camera);
   const lighting = useEditorStore((state) => state.lighting);
   const bgMode = useEditorStore((state) => state.bgMode);
@@ -52,37 +54,54 @@ export function RightPanel() {
   const updateShader = useEditorStore((state) => state.updateShader);
 
   return (
-    <aside className="editor-panel right-panel overflow-y-auto" aria-label="预览参数">
-      <h2 className="panel-title">预览参数</h2>
+    <aside className="editor-panel right-panel overflow-y-auto" aria-label={t.previewSettings}>
+      <h2 className="panel-title">{t.previewSettings}</h2>
 
       <section className="panel-section">
-        <h3 className="section-title"><Camera size={15} /> 相机</h3>
-        <SliderField label="水平角" min={0} max={360} value={camera.yawDeg} unit="°"
+        <h3 className="section-title"><WandSparkles size={15} /> {t.stylePresets}</h3>
+        <div className="style-presets">
+          {(Object.keys(STYLE_PRESETS) as (keyof typeof STYLE_PRESETS)[]).map((id) => {
+            const preset = STYLE_PRESETS[id];
+            const selected = Object.entries(preset).every(([key, value]) => shader[key as keyof PixelShaderParams] === value);
+            return (
+              <button type="button" className="preset-button style-card" key={id}
+                aria-label={t[id]} aria-pressed={selected} onClick={() => updateShader(preset)}>
+                <strong>{t[id]}</strong>
+                <small>{t[STYLE_DETAILS[id]]}</small>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      <section className="panel-section">
+        <h3 className="section-title"><Camera size={15} /> {t.camera}</h3>
+        <SliderField label={t.yaw} min={0} max={360} value={camera.yawDeg} unit="°"
           onChange={(yawDeg) => updateCamera({ yawDeg })} />
-        <SliderField label="俯角" min={0} max={85} step="any" value={camera.pitchDeg} unit="°"
+        <SliderField label={t.pitch} min={0} max={85} step="any" value={camera.pitchDeg} unit="°"
           onChange={(pitchDeg) => updateCamera({ pitchDeg })} />
-        <SliderField label="缩放" min={0.5} max={2.5} step="any" value={camera.zoom} unit="×"
+        <SliderField label={t.zoom} min={0.5} max={2.5} step="any" value={camera.zoom} unit="×"
           onChange={(zoom) => updateCamera({ zoom })} />
-        <SliderField label="垂直偏移" min={-1} max={1} step={0.01} value={camera.offsetY}
+        <SliderField label={t.verticalOffset} min={-1} max={1} step={0.01} value={camera.offsetY}
           onChange={(offsetY) => updateCamera({ offsetY })} />
       </section>
 
       <section className="panel-section">
-        <h3 className="section-title"><Sun size={15} /> 灯光</h3>
-        <SliderField label="主光方位" min={0} max={360} value={lighting.keyAzimuthDeg} unit="°"
+        <h3 className="section-title"><Sun size={15} /> {t.lighting}</h3>
+        <SliderField label={t.keyAzimuth} min={0} max={360} value={lighting.keyAzimuthDeg} unit="°"
           onChange={(keyAzimuthDeg) => updateLighting({ keyAzimuthDeg })} />
-        <SliderField label="主光仰角" min={10} max={85} value={lighting.keyElevationDeg} unit="°"
+        <SliderField label={t.keyElevation} min={10} max={85} value={lighting.keyElevationDeg} unit="°"
           onChange={(keyElevationDeg) => updateLighting({ keyElevationDeg })} />
-        <SliderField label="主光强度" min={0.5} max={3} step={0.05} value={lighting.keyIntensity}
+        <SliderField label={t.keyIntensity} min={0.5} max={3} step={0.05} value={lighting.keyIntensity}
           onChange={(keyIntensity) => updateLighting({ keyIntensity })} />
-        <SliderField label="环境光强度" min={0.1} max={1.5} step={0.05} value={lighting.ambientIntensity}
+        <SliderField label={t.ambientIntensity} min={0.1} max={1.5} step={0.05} value={lighting.ambientIntensity}
           onChange={(ambientIntensity) => updateLighting({ ambientIntensity })} />
       </section>
 
       <section className="panel-section">
-        <h3 className="section-title"><Layers size={15} /> 背景</h3>
+        <h3 className="section-title"><Layers size={15} /> {t.background}</h3>
         <div className="background-buttons">
-          {(Object.keys(BACKGROUNDS) as EditorState['bgMode'][]).map((mode) => (
+          {BACKGROUNDS.map((mode) => (
             <button
               type="button"
               key={mode}
@@ -90,18 +109,18 @@ export function RightPanel() {
               aria-pressed={bgMode === mode}
               onClick={() => useEditorStore.setState({ bgMode: mode })}
             >
-              {BACKGROUNDS[mode]}
+              {t[mode]}
             </button>
           ))}
         </div>
       </section>
 
       <section className="panel-section">
-        <h3 className="section-title"><Grid2X2 size={15} /> 像素</h3>
+        <h3 className="section-title"><Grid2X2 size={15} /> {t.pixel}</h3>
         <label className="setting-row">
-          输出分辨率
+          {t.resolution}
           <select
-            aria-label="输出分辨率"
+            aria-label={t.resolution}
             value={shader.resolution}
             onChange={(event) => updateShader({ resolution: Number(event.currentTarget.value) as PixelResolution })}
           >
@@ -109,33 +128,33 @@ export function RightPanel() {
           </select>
         </label>
         <label className="setting-row">
-          色板
-          <select aria-label="色板" value={shader.paletteId} onChange={(event) => updateShader({ paletteId: event.currentTarget.value })}>
-            {Object.entries(PALETTES).map(([id, { label }]) => <option value={id} key={id}>{label}</option>)}
+          {t.palette}
+          <select aria-label={t.palette} value={shader.paletteId} onChange={(event) => updateShader({ paletteId: event.currentTarget.value })}>
+            {Object.entries(PALETTES).map(([id, { label }]) => <option value={id} key={id}>{id === 'none' ? t.noPalette : label}</option>)}
           </select>
         </label>
-        <SliderField label="色阶数" min={2} max={16} value={shader.colorSteps}
+        <SliderField label={t.colorSteps} min={2} max={16} value={shader.colorSteps}
           onChange={(colorSteps) => updateShader({ colorSteps })} />
-        <SliderField label="Bayer 抖动强度" min={0} max={1} step={0.01} value={shader.ditherStrength}
+        <SliderField label={t.dither} min={0} max={1} step={0.01} value={shader.ditherStrength}
           onChange={(ditherStrength) => updateShader({ ditherStrength })} />
       </section>
 
       <section className="panel-section">
-        <h3 className="section-title"><Palette size={15} /> Shader</h3>
+        <h3 className="section-title"><Palette size={15} /> {t.shader}</h3>
         <label className="setting-row">
-          外轮廓
-          <input aria-label="外轮廓" type="checkbox" checked={shader.outlineEnabled}
+          {t.outerOutline}
+          <input aria-label={t.outerOutline} type="checkbox" checked={shader.outlineEnabled}
             onChange={(event) => updateShader({ outlineEnabled: event.currentTarget.checked })} />
         </label>
         <label className="setting-row">
-          描边颜色
-          <input aria-label="描边颜色" type="color" value={shader.outlineColor}
+          {t.outlineColor}
+          <input aria-label={t.outlineColor} type="color" value={shader.outlineColor}
             onChange={(event) => updateShader({ outlineColor: event.currentTarget.value })} />
         </label>
         <label className="setting-row">
-          描边粗细
+          {t.outlineThickness}
           <select
-            aria-label="描边粗细"
+            aria-label={t.outlineThickness}
             value={shader.outlineThickness}
             onChange={(event) => updateShader({ outlineThickness: event.currentTarget.value === '2' ? 2 : 1 })}
           >
@@ -143,9 +162,9 @@ export function RightPanel() {
             <option value={2}>2 px</option>
           </select>
         </label>
-        <SliderField label="内部结构线强度" min={0} max={1} step={0.01} value={shader.innerEdgeStrength}
+        <SliderField label={t.crease} min={0} max={1} step={0.01} value={shader.innerEdgeStrength}
           onChange={(innerEdgeStrength) => updateShader({ innerEdgeStrength })} />
-        <SliderField label="Alpha 阈值" min={0.1} max={0.9} step={0.01} value={shader.alphaThreshold}
+        <SliderField label={t.alpha} min={0.1} max={0.9} step={0.01} value={shader.alphaThreshold}
           onChange={(alphaThreshold) => updateShader({ alphaThreshold })} />
       </section>
     </aside>

@@ -2,6 +2,8 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 're
 import type { DragEvent, PointerEvent } from 'react';
 import { MoveHorizontal, Pause, Play, Scan, UploadCloud } from 'lucide-react';
 import { PixelEngine } from '../core/PixelEngine';
+import { AppError, errorText } from '../i18n/errors';
+import { clipLabel, useTranslations } from '../i18n/translations';
 import { DEMO_NAME } from '../core/ProceduralDemo';
 import { useEditorStore } from '../store/useEditorStore';
 import type { AnimationClipMeta } from '../store/useEditorStore';
@@ -14,11 +16,13 @@ export interface ViewportHandle extends Pick<IPixelEngine, 'captureFrame'> {
 
 function selectDemo(clips: AnimationClipMeta[]) {
   const { setModelMeta, setActiveClip } = useEditorStore.getState();
-  setModelMeta(DEMO_NAME, clips);
+  setModelMeta(DEMO_NAME, clips, true);
   setActiveClip(clips.findIndex(({ name }) => name === 'Walk'));
 }
 
 function Playback() {
+  const t = useTranslations();
+  const isDemo = useEditorStore((state) => state.isDemo);
   const clip = useEditorStore((state) => state.clips[state.activeClipIndex]);
   const time = useEditorStore((state) => state.currentTime);
   const playing = useEditorStore((state) => state.isPlaying);
@@ -31,21 +35,22 @@ function Playback() {
         type="button"
         className="play-button"
         disabled={!duration}
-        aria-label={playing ? '暂停' : '播放'}
-        title={playing ? '暂停' : '播放'}
+        aria-label={playing ? t.pause : t.play}
+        title={`${playing ? t.pause : t.play} (Space)`}
+        aria-keyshortcuts="Space"
         onClick={() => useEditorStore.getState().setPlaying(!playing)}
       >
         {playing ? <Pause size={17} fill="currentColor" /> : <Play size={17} fill="currentColor" />}
       </button>
       <div className="timeline">
         <div className="timeline-meta">
-          <span>{clip?.name ?? '时间轴'}</span>
+          <span>{clip ? clipLabel(t, clip.name, isDemo) : t.timeline}</span>
           <span className="timeline-time">{time.toFixed(2)} / {duration.toFixed(2)} s</span>
         </div>
         <input
           type="range"
           className="range"
-          aria-label="动画进度"
+          aria-label={t.animationProgress}
           min={0}
           max={duration || 1}
           step="any"
@@ -60,7 +65,7 @@ function Playback() {
       </div>
       <select
         className="speed-select"
-        aria-label="播放速度"
+        aria-label={t.playbackSpeed}
         value={speed}
         disabled={!duration}
         onChange={(event) => useEditorStore.setState({ playbackSpeed: Number(event.currentTarget.value) })}
@@ -72,6 +77,7 @@ function Playback() {
 }
 
 export const Viewport = forwardRef<ViewportHandle>(function Viewport(_props, ref) {
+  const t = useTranslations();
   const stage = useRef<HTMLDivElement>(null);
   const canvasHost = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -81,8 +87,8 @@ export const Viewport = forwardRef<ViewportHandle>(function Viewport(_props, ref
   const pointer = useRef<{ id: number; x: number; yaw: number } | null>(null);
   const [dropping, setDropping] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [engineError, setEngineError] = useState('');
+  const [error, setError] = useState<unknown>(null);
+  const [engineError, setEngineError] = useState(false);
   const bgMode = useEditorStore((state) => state.bgMode);
   const zoom = useEditorStore((state) => state.camera.zoom);
   const debugChannel = useEditorStore((state) => state.debugChannel);
@@ -108,7 +114,7 @@ export const Viewport = forwardRef<ViewportHandle>(function Viewport(_props, ref
         },
       });
     } catch {
-      setEngineError('无法启动 WebGL2 预览。请检查浏览器的硬件加速设置。');
+      setEngineError(true);
       return;
     }
 
@@ -144,9 +150,13 @@ export const Viewport = forwardRef<ViewportHandle>(function Viewport(_props, ref
     };
   }, []);
 
+  useEffect(() => {
+    canvasHost.current?.querySelector('canvas')?.setAttribute('aria-label', t.modelPreview);
+  }, [t.modelPreview]);
+
   useImperativeHandle(ref, () => ({
     captureFrame(options) {
-      if (!engine.current) throw new Error('预览尚未就绪。');
+      if (!engine.current) throw new AppError('errorPreviewNotReady');
       return engine.current.captureFrame(options);
     },
     openFilePicker() {
@@ -155,7 +165,7 @@ export const Viewport = forwardRef<ViewportHandle>(function Viewport(_props, ref
     loadDemo() {
       if (!engine.current) return;
       ++loadVersion.current;
-      setError('');
+      setError(null);
       setLoading(false);
       selectDemo(engine.current.loadProceduralDemo());
     },
@@ -167,22 +177,21 @@ export const Viewport = forwardRef<ViewportHandle>(function Viewport(_props, ref
 
     const models = files.filter((file) => /\.(glb|gltf)$/i.test(file.name));
     if (models.length !== 1) {
-      setError('请一次导入一个 .glb 或 .gltf 模型，关联资源可一同选择。');
+      setError(new AppError('errorOneModel'));
       return;
     }
 
     const [model] = models;
     const version = ++loadVersion.current;
     setLoading(true);
-    setError('');
+    setError(null);
 
     try {
       const { name, clips } = await instance.loadModelFromFile(model, files.filter((file) => file !== model));
       if (version === loadVersion.current) useEditorStore.getState().setModelMeta(name, clips);
     } catch (failure) {
       if (version === loadVersion.current) {
-        const message = failure instanceof Error ? failure.message : '文件无法读取。';
-        setError(`导入失败：${message}`);
+        setError(failure);
       }
     } finally {
       if (version === loadVersion.current) setLoading(false);
@@ -222,9 +231,9 @@ export const Viewport = forwardRef<ViewportHandle>(function Viewport(_props, ref
   }
 
   return (
-    <section className="viewport min-w-0 flex-1" aria-label="模型预览">
+    <section className="viewport min-w-0 flex-1" aria-label={t.modelPreview}>
       <header className="viewport-toolbar">
-        <h2><Scan size={16} /> 实时预览</h2>
+        <h2><Scan size={16} /> {t.livePreview}</h2>
         <span>{resolution} × {resolution} <b>{zoom.toFixed(2)}×</b></span>
       </header>
       <div
@@ -246,26 +255,28 @@ export const Viewport = forwardRef<ViewportHandle>(function Viewport(_props, ref
           <div ref={canvasHost} className="canvas-host" data-bg={bgMode} />
           {debugChannel === 'quad' && (
             <div className="quad-labels">
-              <span>Raw · 原图</span>
-              <span>Final · 成图</span>
-              <span>Outline · 描边</span>
-              <span>Normal · 法线</span>
+              <span>{t.raw}</span>
+              <span>{t.final}</span>
+              <span>{t.outline}</span>
+              <span>{t.normal}</span>
             </div>
           )}
-          <div className="debug-indicator" role="status">
-            <kbd>D</kbd> {debugChannel === 'quad' ? '四宫格' : '调试'}
+          <div className="debug-indicator" role="status" title={t.keyboardHelp}>
+            <kbd>D</kbd> {debugChannel === 'quad' ? t.quad : t.debug}
           </div>
         </div>
-        {engineError && <div className="stage-notice" role="alert">{engineError}</div>}
-        {error && !dropping && <div className="stage-notice error-notice" role="alert">{error}</div>}
-        {loading && <div className="stage-notice" role="status">正在读取模型…</div>}
+        {engineError && <div className="stage-notice" role="alert">{t.errorWebgl}</div>}
+        {Boolean(error) && !dropping && <div className="stage-notice error-notice" role="alert">{errorText(t, error, 'errorImport')}</div>}
+        {loading && <div className="stage-notice" role="status">{t.loadingModel}</div>}
         {dropping && (
           <div className="drop-overlay">
             <UploadCloud size={28} />
-            <span>放开以导入 .glb 或 .gltf</span>
+            <span>{t.dropModel}</span>
           </div>
         )}
-        <div className="stage-help"><MoveHorizontal size={14} /> 拖动旋转 <span>·</span> 滚轮缩放</div>
+        <div className="stage-help" title={t.keyboardHelp}><MoveHorizontal size={14} />
+          <span className="pointer-help">{t.pointerHelp}</span><span className="touch-help">{t.touchHelp}</span>
+        </div>
       </div>
       <Playback />
       <input
