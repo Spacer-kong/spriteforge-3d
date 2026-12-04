@@ -5,8 +5,9 @@ import { PixelEngine } from '../core/PixelEngine';
 import { DEMO_NAME } from '../core/ProceduralDemo';
 import { useEditorStore } from '../store/useEditorStore';
 import type { AnimationClipMeta } from '../store/useEditorStore';
+import type { IPixelEngine } from '../types/engine';
 
-export interface ViewportHandle {
+export interface ViewportHandle extends Pick<IPixelEngine, 'captureFrame'> {
   openFilePicker(): void;
   loadDemo(): void;
 }
@@ -144,6 +145,10 @@ export const Viewport = forwardRef<ViewportHandle>(function Viewport(_props, ref
   }, []);
 
   useImperativeHandle(ref, () => ({
+    captureFrame(options) {
+      if (!engine.current) throw new Error('预览尚未就绪。');
+      return engine.current.captureFrame(options);
+    },
     openFilePicker() {
       if (engine.current) fileInput.current?.click();
     },

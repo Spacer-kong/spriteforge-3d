@@ -344,9 +344,62 @@ export class PixelEngine implements IPixelEngine {
     this.needsRender = true;
   }
 
-  // Day 3: deterministic offscreen capture for SpriteExporter.
-  captureFrame(_options: Parameters<IPixelEngine['captureFrame']>[0]): CapturedFrame {
-    throw new Error('帧捕获将在 Day 3 接入。');
+  captureFrame({ clipIndex, timeSeconds, yawDeg, mode }: Parameters<IPixelEngine['captureFrame']>[0]): CapturedFrame {
+    const mixer = this.mixer;
+    const clip = this.clips[clipIndex];
+    if (!mixer || this.disposed) throw new Error('当前没有可导出的模型。');
+    if (!clip && !(clipIndex === -1 && this.clips.length === 0)) throw new Error('找不到要导出的动画片段。');
+    if (!Number.isFinite(timeSeconds) || !Number.isFinite(yawDeg)) throw new Error('抓帧时间或角度无效。');
+
+    const previousAction = this.action;
+    const previousTime = previousAction?.time ?? 0;
+    const previousClock = mixer.time;
+    const previousCamera = this.cameraParams;
+    const previousMode = this.postUniforms.uOutputMode.value;
+    const previousTarget = this.renderer.getRenderTarget();
+    const captureAction = clip ? mixer.clipAction(clip) : null;
+    const switchClip = captureAction !== previousAction;
+    const time = THREE.MathUtils.clamp(timeSeconds, 0, clip?.duration ?? 0);
+
+    // Capture runs in one synchronous task. The playback flag and wall clock stay untouched.
+    try {
+      if (switchClip) {
+        previousAction?.stop();
+        captureAction?.reset().setLoop(THREE.LoopRepeat, Infinity).play();
+      }
+      mixer.setTime(time);
+      // LoopRepeat wraps at the exact end; scrubbing and export must also sample that endpoint.
+      if (captureAction) captureAction.time = time;
+      mixer.update(0);
+      this.model.updateMatrixWorld(true);
+      this.syncCamera({ ...previousCamera, yawDeg });
+      this.renderScenePasses(mode === 'normal');
+      this.renderPost(mode === 'normal' ? 'normal' : 'final');
+
+      const target = this.targets.postTarget;
+      const stride = target.width * 4;
+      const pixels = new Uint8Array(stride * target.height);
+      this.renderer.readRenderTargetPixels(target, 0, 0, target.width, target.height, pixels);
+      const rgba = new Uint8ClampedArray(pixels.length);
+      for (let row = 0; row < target.height; row++) {
+        const source = (target.height - 1 - row) * stride;
+        rgba.set(pixels.subarray(source, source + stride), row * stride);
+      }
+      // The final pass already writes display sRGB bytes. Copy them without a second conversion.
+      return { width: target.width, height: target.height, rgba };
+    } finally {
+      if (switchClip) {
+        captureAction?.stop();
+        previousAction?.play();
+      }
+      if (previousAction) previousAction.time = previousTime;
+      mixer.time = previousClock;
+      mixer.update(0);
+      this.model.updateMatrixWorld(true);
+      this.syncCamera(previousCamera);
+      this.postUniforms.uOutputMode.value = previousMode;
+      this.renderer.setRenderTarget(previousTarget);
+    }
   }
 
   private render = (time: number) => {
@@ -365,13 +418,13 @@ export class PixelEngine implements IPixelEngine {
     }
   };
 
-  private renderPreview(): void {
+  private renderScenePasses(needsNormals: boolean): void {
     const renderer = this.renderer;
     renderer.setRenderTarget(this.targets.sceneTarget);
     renderer.clear();
     renderer.render(this.scene, this.camera);
 
-    if (this.postUniforms.uInnerEdgeStrength.value > 0 || this.debugChannel === 'normal' || this.debugChannel === 'quad') {
+    if (needsNormals || this.postUniforms.uInnerEdgeStrength.value > 0) {
       renderer.setRenderTarget(this.targets.normalTarget);
       renderer.clear();
       this.scene.overrideMaterial = this.normalMaterial;
@@ -381,7 +434,11 @@ export class PixelEngine implements IPixelEngine {
         this.scene.overrideMaterial = null;
       }
     }
+  }
 
+  private renderPreview(): void {
+    this.renderScenePasses(this.debugChannel === 'normal' || this.debugChannel === 'quad');
+    const renderer = this.renderer;
     renderer.setRenderTarget(null);
     renderer.clear();
     renderer.getDrawingBufferSize(this.bufferSize);
