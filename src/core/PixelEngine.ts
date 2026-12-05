@@ -67,11 +67,13 @@ function disposeObjects(roots: THREE.Object3D[]) {
   const materials = new Set<THREE.Material>();
   const textures = new Set<THREE.Texture>();
   const skeletons = new Set<THREE.Skeleton>();
+  const instances = new Set<THREE.InstancedMesh>();
   const images = new Set<ImageBitmap>();
 
   for (const root of roots) {
     root.traverse((object) => {
       if (object instanceof THREE.SkinnedMesh) skeletons.add(object.skeleton);
+      if (object instanceof THREE.InstancedMesh) instances.add(object);
       if (object instanceof THREE.Mesh || object instanceof THREE.Line || object instanceof THREE.Points) {
         geometries.add(object.geometry);
         const surface = Array.isArray(object.material) ? object.material : [object.material];
@@ -80,6 +82,7 @@ function disposeObjects(roots: THREE.Object3D[]) {
     });
   }
 
+  for (const mesh of instances) mesh.dispose();
   for (const material of materials) {
     for (const value of Object.values(material)) {
       if (value instanceof THREE.Texture) textures.add(value);
@@ -93,6 +96,12 @@ function disposeObjects(roots: THREE.Object3D[]) {
   for (const image of images) image.close();
   for (const geometry of geometries) geometry.dispose();
   for (const skeleton of skeletons) skeleton.dispose();
+}
+
+function playClip(mixer: THREE.AnimationMixer, clip?: THREE.AnimationClip) {
+  const action = clip ? mixer.clipAction(clip).reset().setLoop(THREE.LoopRepeat, Infinity).play() : null;
+  mixer.update(0);
+  return action;
 }
 
 export class PixelEngine implements IPixelEngine {
@@ -195,6 +204,8 @@ export class PixelEngine implements IPixelEngine {
     const byName = new Map(companions.map((asset) => [asset.name, asset]));
     const objectUrls = new Map<File, string>();
     let missingAsset: string | undefined;
+    let resourceFailed = false;
+    manager.onError = () => { resourceFailed = true; };
     manager.setURLModifier((url) => {
       if (/^(data:|blob:|https?:)/i.test(url)) return url;
 
@@ -214,7 +225,10 @@ export class PixelEngine implements IPixelEngine {
     });
 
     try {
-      const { scene, scenes, animations } = await new GLTFLoader(manager).parseAsync(await file.arrayBuffer(), '');
+      const data = await file.arrayBuffer();
+      const { scene, scenes, animations } = await new GLTFLoader(manager).parseAsync(data, '').catch(() => {
+        throw missingAsset ? new AppError('errorMissingResource', missingAsset) : new AppError('errorInvalidModel');
+      });
       const roots = [...new Set([scene, ...scenes])];
 
       try {
@@ -222,6 +236,7 @@ export class PixelEngine implements IPixelEngine {
           throw new DOMException('Loading canceled', 'AbortError');
         }
         if (missingAsset) throw new AppError('errorMissingResource', missingAsset);
+        if (resourceFailed) throw new AppError('errorInvalidModel');
 
         this.replaceModel(scene, animations, roots);
         return { name: file.name.replace(/\.(glb|gltf)$/i, ''), clips: this.clipMetadata };
@@ -237,31 +252,37 @@ export class PixelEngine implements IPixelEngine {
   private replaceModel(root: THREE.Object3D, clips: THREE.AnimationClip[], ownedObjects: THREE.Object3D[]) {
     const bounds = new THREE.Box3().setFromObject(root);
     const size = bounds.getSize(new THREE.Vector3());
-    if (size.y <= 0 || !Number.isFinite(size.length())) {
+    // A horizontal plane has no height, so its longest edge supplies the frame size.
+    const extent = size.y || Math.max(size.x, size.z);
+    const scale = MODEL_HEIGHT / extent;
+    const radius = (size.length() * scale) / 2;
+    const center = bounds.getCenter(new THREE.Vector3());
+    const position = new THREE.Vector3(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+    if (extent <= 0 || !Number.isFinite(radius) || !position.toArray().every(Number.isFinite)) {
       throw new AppError('errorModelHeight');
     }
 
-    const center = bounds.getCenter(new THREE.Vector3());
-    const scale = MODEL_HEIGHT / size.y;
+    // Prepare the replacement before releasing the working model.
+    const mixer = new THREE.AnimationMixer(root);
+    const action = playClip(mixer, clips[0]);
     this.releaseModel();
     // The wrapper keeps the file's original node transforms and animation bindings intact.
     this.model.scale.setScalar(scale);
-    this.model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+    this.model.position.copy(position);
     this.model.add(root);
-    this.boundsRadius = (size.length() * scale) / 2;
+    this.boundsRadius = radius;
     this.ownedObjects = ownedObjects;
-    this.mixer = new THREE.AnimationMixer(root);
+    this.mixer = mixer;
     this.clips = clips;
-    this.setActiveClip(clips.length ? 0 : -1);
+    this.action = action;
     this.setPlaying(clips.length > 0);
     this.syncCamera(this.cameraParams);
   }
 
   setActiveClip(index: number): void {
-    this.mixer?.stopAllAction();
-    const clip = this.clips[index];
-    this.action = clip && this.mixer ? this.mixer.clipAction(clip).reset().setLoop(THREE.LoopRepeat, Infinity).play() : null;
-    this.mixer?.update(0);
+    if (!this.mixer) return;
+    this.mixer.stopAllAction();
+    this.action = playClip(this.mixer, this.clips[index]);
     this.needsRender = true;
   }
 

@@ -95,6 +95,12 @@ export const Viewport = forwardRef<ViewportHandle>(function Viewport(_props, ref
   const resolution = useEditorStore((state) => state.shader.resolution);
 
   useEffect(() => {
+    if (!error) return;
+    const timer = window.setTimeout(() => setError(null), 5500);
+    return () => window.clearTimeout(timer);
+  }, [error]);
+
+  useEffect(() => {
     const container = canvasHost.current;
     const surface = stage.current;
     if (!container || !surface) return;
@@ -177,7 +183,7 @@ export const Viewport = forwardRef<ViewportHandle>(function Viewport(_props, ref
 
     const models = files.filter((file) => /\.(glb|gltf)$/i.test(file.name));
     if (models.length !== 1) {
-      setError(new AppError('errorOneModel'));
+      setError(new AppError(models.length ? 'errorOneModel' : 'errorChooseModel'));
       return;
     }
 

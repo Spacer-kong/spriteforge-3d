@@ -131,15 +131,20 @@ button, select { cursor: pointer; }
 .clip-duration { flex-shrink: 0; color: var(--muted); font: 10px var(--mono); }
 .preset-grid, .background-buttons { display: grid; gap: 6px; }
 .preset-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.preset-grid .preset-button { padding-inline: 4px; white-space: nowrap; }
 .background-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .style-presets {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 92px), 1fr));
+  container-type: inline-size;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
   gap: 6px;
 }
-.style-card { display: grid; align-content: start; gap: 4px; padding: 8px; text-align: left; }
-.style-card strong { font-weight: 650; }
-.style-card small { font-size: 10px; color: var(--muted); }
+.style-card { display: grid; align-content: center; gap: 4px; min-width: 0; padding: 8px 4px; text-align: left; }
+.style-card strong, .style-card small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.style-card strong { font-size: clamp(8px, 5.8cqw, 12px); font-weight: 650; }
+.style-card small { font-size: clamp(7.5px, 4.9cqw, 10px); color: var(--muted); }
+.style-card[aria-pressed='true'] { border-color: var(--accent); }
 
 .slider-field {
   display: grid;

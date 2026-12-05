@@ -7,6 +7,9 @@
     "dev": "vite",
     "typecheck": "tsc --noEmit",
     "build": "vite build",
+    "build:itch": "node scripts/build-itch.mjs",
+    "package:itch": "node scripts/package-itch.mjs",
+    "verify:release": "node scripts/verify-release.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

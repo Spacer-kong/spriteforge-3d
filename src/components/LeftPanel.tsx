@@ -50,7 +50,7 @@ export function LeftPanel({ onImport, onLoadDemo }: LeftPanelProps) {
               </button>
             ))}
           </div>
-        ) : <p className="muted">{t.noAnimation}</p>}
+        ) : modelName && <p className="muted">{t.noAnimation}</p>}
       </section>
 
       <section className="panel-section">

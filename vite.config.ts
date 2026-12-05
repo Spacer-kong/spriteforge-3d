@@ -10,9 +10,9 @@ function socialMetadata(canonical: URL | null): Plugin {
       order: 'pre',
       handler(html) {
         if (!canonical) return;
-        const image = new URL('social-card.png', canonical).href;
+        const image = new URL('og-image.png', canonical).href;
         return {
-          html: html.replaceAll('content="/social-card.png"', `content="${image}"`),
+          html: html.replaceAll('content="/og-image.png"', `content="${image}"`),
           tags: [
             { tag: 'link', attrs: { rel: 'canonical', href: canonical.href }, injectTo: 'head' },
             { tag: 'meta', attrs: { property: 'og:url', content: canonical.href }, injectTo: 'head' },
@@ -24,8 +24,10 @@ function socialMetadata(canonical: URL | null): Plugin {
 }
 
 export default defineConfig(({ mode }) => {
-  const siteUrl = (loadEnv(mode, '.', 'VITE_').VITE_SITE_URL ?? '').trim();
-  const canonical = siteUrl ? new URL(siteUrl) : null;
+  const env = loadEnv(mode, '.', ['VITE_', 'BUILD_TARGET']);
+  const isItch = env.BUILD_TARGET === 'itch';
+  const siteUrl = (env.VITE_SITE_URL ?? '').trim();
+  const canonical = !isItch && siteUrl ? new URL(siteUrl) : null;
   if (canonical) {
     if (canonical.protocol !== 'https:' || canonical.search || canonical.hash || canonical.username || canonical.password) {
       throw new Error('VITE_SITE_URL must be a public HTTPS URL without credentials, a query, or a fragment.');
@@ -33,7 +35,7 @@ export default defineConfig(({ mode }) => {
     if (!canonical.pathname.endsWith('/')) canonical.pathname += '/';
   }
   return {
-    base: canonical?.pathname ?? '/',
+    base: isItch ? './' : '/',
     plugins: [react(), tailwindcss(), socialMetadata(canonical)],
   };
 });

@@ -117,11 +117,6 @@ export function ExportModal({ engine, onClose }: ExportModalProps) {
   const proPreview = !unlocked && requiresPro('zip', config);
   const badge = <span className="pro-badge">PRO</span>;
 
-  function updateProOption(patch: Partial<ExportParams>, selectedPro: boolean) {
-    update(patch);
-    if (selectedPro && !unlocked) setProOpen(true);
-  }
-
   return (
     <>
     <dialog
@@ -158,7 +153,7 @@ export function ExportModal({ engine, onClose }: ExportModalProps) {
               <select aria-label={t.directionCount} value={directions} onChange={(e) => {
                 setGif((settings) => ({ ...settings, direction: 0 }));
                 const count = Number(e.currentTarget.value) as ExportParams['directions'];
-                updateProOption({ directions: count }, count > 1);
+                update({ directions: count });
               }}>
                 {DIRECTIONS.map((value) => (
                   <option key={value} value={value}>{value === 1 ? t.oneDirection : formatMessage(t.manyDirections, { count: value }) + ' · PRO'}</option>
@@ -169,17 +164,17 @@ export function ExportModal({ engine, onClose }: ExportModalProps) {
               <input type="checkbox" aria-label={t.includeNormals} checked={includeNormalMap} onChange={(e) => {
                 const checked = e.currentTarget.checked;
                 setView(checked ? 'normal' : 'color');
-                updateProOption({ includeNormalMap: checked }, checked);
+                update({ includeNormalMap: checked });
               }} />
             </label>
             <label className="setting-row">{t.includeJson}
-              <input type="checkbox" checked={config.includeJsonAtlas} onChange={(e) => updateProOption({ includeJsonAtlas: e.currentTarget.checked }, e.currentTarget.checked && config.atlasFormat !== 'generic')} />
+              <input type="checkbox" checked={config.includeJsonAtlas} onChange={(e) => update({ includeJsonAtlas: e.currentTarget.checked })} />
             </label>
             <label className="setting-row">{t.jsonFormat}
               <select aria-label={t.jsonFormat} disabled={!config.includeJsonAtlas} value={config.atlasFormat}
                 onChange={(e) => {
                   const format = e.currentTarget.value as ExportParams['atlasFormat'];
-                  updateProOption({ atlasFormat: format }, format !== 'generic');
+                  update({ atlasFormat: format });
                 }}>
                 <option value="generic">Generic</option>
                 <option value="phaser">Phaser · PRO</option>

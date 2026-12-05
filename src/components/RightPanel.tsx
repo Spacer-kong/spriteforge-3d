@@ -65,7 +65,8 @@ export function RightPanel() {
             const selected = Object.entries(preset).every(([key, value]) => shader[key as keyof PixelShaderParams] === value);
             return (
               <button type="button" className="preset-button style-card" key={id}
-                aria-label={t[id]} aria-pressed={selected} onClick={() => updateShader(preset)}>
+                aria-label={t[id]} aria-pressed={selected} title={`${t[id]} · ${t[STYLE_DETAILS[id]]}`}
+                onClick={() => updateShader(preset)}>
                 <strong>{t[id]}</strong>
                 <small>{t[STYLE_DETAILS[id]]}</small>
               </button>
