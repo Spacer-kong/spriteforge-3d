@@ -2,7 +2,7 @@
 
 ## Before publishing
 
-- Replace `[LIVE_URL]` with the public HTTPS editor URL. Open it in a fresh browser and test model import, the four styles, a single-direction PNG, and a GIF.
+- Use https://spriteforge-3d.pages.dev/ as the public HTTPS editor URL. Open it in a fresh browser and test model import, the four styles, a single-direction PNG, and a GIF.
 - Run `npm run verify:release`. Upload `release/spriteforge-3d-itch.zip` to the itch.io draft and test the browser embed.
 - Set `VITE_SITE_URL` for Pages. Open the public share-image URL and check how the card appears on the intended channels.
 - Use `public/og-image.png` as the share cover. Capture an eight-direction color atlas, its matching normal atlas, and the 10-second demo below with the built-in knight. Label multi-direction and normal-map downloads as Pro.
@@ -25,7 +25,7 @@ Turn animated GLB models into crisp pixel art sprite sheets, normal maps, and GI
 > - Download a one-direction transparent PNG sheet or a looping GIF for free.
 > - Preview 4- and 8-direction sheets and matching normal maps. Pro unlocks these downloads and Phaser/Godot JSON.
 >
-> Open the full editor at [LIVE_URL].
+> Open the full editor at https://spriteforge-3d.pages.dev/.
 
 **Suggested tags**  
 `tool`, `game-development`, `pixel-art`, `sprites`, `3d`, `generator`, `html5`
@@ -41,7 +41,7 @@ Attach the 10-second demo to the launch post, the matching atlases to reply 1, a
 
 > I built SpriteForge 3D to turn .glb animations into crisp pixel sprites in the browser. Drop a model in, try four styles, and export a PNG or GIF. Here's the built-in knight in 10 seconds.
 >
-> [LIVE_URL]
+> https://spriteforge-3d.pages.dev/
 >
 > #indiedev #gamedev #pixelart #threejs
 
@@ -70,7 +70,7 @@ What should an eight-direction sprite atlas include for an indie 2D pipeline?
 >
 > For those who've shipped directional sprites, where do you tend to lose more time during import: agreeing on direction order, lining up pivots, or keeping animation metadata in sync?
 
-If the post venue permits a tool link, append `Example editor: [LIVE_URL]`.
+If the post venue permits a tool link, append `Example editor: https://spriteforge-3d.pages.dev/`.
 
 ### r/pixelart
 
@@ -94,7 +94,7 @@ Capturing deterministic pixel sprites from Three.js animations
 >
 > The export loop sets the mixer to an explicit time for each cell and flips the WebGL rows for Canvas. An optional view-normal pass uses the same grid and camera poses. I restore the active clip, time, and yaw after capturing a frame.
 >
-> The costly bit is synchronous pixel readback. For folks who've shipped a browser exporter, how did you batch readbacks on longer animations while keeping the interface responsive? Demo for reproduction: [LIVE_URL].
+> The costly bit is synchronous pixel readback. For folks who've shipped a browser exporter, how did you batch readbacks on longer animations while keeping the interface responsive? Demo for reproduction: https://spriteforge-3d.pages.dev/.
 
 ## Product Hunt
 
@@ -116,7 +116,7 @@ Turn 3D models into pixel art sprite sheets in your browser
 >
 > If you make games, I'd like to know what would save you the most time next: more control over pivots, more engine metadata, or a different direction layout?
 >
-> Try it here: [LIVE_URL]
+> Try it here: https://spriteforge-3d.pages.dev/
 
 Upload a square raster logo, an editor screenshot, and the atlas comparison. Use the maker comment field for the text above. [Product Hunt launch editor guide](https://help.producthunt.com/en/articles/17834537-4-build-your-product-page)
 
@@ -130,4 +130,4 @@ Use the English UI at 1280 × 760 or larger. Start with the built-in knight play
 | 02–04 | At 02, click **GameBoy 1989** and drag yaw from 45° to 90° (+45°). | At 03, hold the live four-color preview. |
 | 04–06 | At 04, click **Clean Raw** and drag yaw from 90° to 135° (+45°). | At 05, hold the live preview so the outline-off change reads. |
 | 06–08 | At 06, click **HD Pixel** and drag yaw from 135° to 180° (+45°). | At 07, hold the live preview with the crease lines visible. |
-| 08–10 | At 08, cut to **Export sprites → Color atlas** with 8 directions visible. Keep the same preset and yaw. | At 09, click **Normal atlas** and hold through 10. End with **SpriteForge 3D · [LIVE_URL]**. |
+| 08–10 | At 08, cut to **Export sprites → Color atlas** with 8 directions visible. Keep the same preset and yaw. | At 09, click **Normal atlas** and hold through 10. End with **SpriteForge 3D · https://spriteforge-3d.pages.dev/**. |
