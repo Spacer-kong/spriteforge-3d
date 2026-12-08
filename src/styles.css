@@ -39,6 +39,8 @@ button, select { cursor: pointer; }
   gap: 9px;
 }
 .header-actions { flex-shrink: 0; }
+.feedback-link { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.feedback-link:hover, .feedback-link:focus-visible { color: var(--accent); text-decoration: underline; }
 .language-switch { gap: 3px; font-size: 11px; color: var(--muted); }
 .language-switch button { padding: 5px 4px; border-radius: 4px; }
 .language-switch button[aria-pressed='true'] { color: var(--accent); }
@@ -428,22 +430,24 @@ button, select { cursor: pointer; }
   font: 9px var(--mono);
   white-space: nowrap;
 }
-.unlock-pro, .pro-form-actions a { display: inline-flex; align-items: center; gap: 5px; }
-.pro-preview-note { margin: 0 16px 10px; color: var(--muted); font-size: 11px; }
-.pro-dialog { width: min(430px, calc(100% - 28px)); }
-.pro-form { display: grid; gap: 13px; padding: 16px; color: #c7d0e0; font-size: 12px; }
-.pro-form label { display: grid; gap: 6px; }
-.pro-form input {
-  min-width: 0;
-  width: 100%;
-  padding: 8px;
-  border: 1px solid #41495c;
-  border-radius: 5px;
-  background: #11141b;
-  color: #e5e8f0;
+.unlock-pro { display: inline-flex; align-items: center; gap: 5px; }
+.app-header .brand-pro {
+  margin-inline-start: 6px;
+  vertical-align: middle;
+  border-color: #414d33;
+  background: #242c23;
+  color: var(--accent);
 }
-.pro-form .export-error { margin: 0; }
-.pro-form-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 7px; }
+.pro-preview-note { margin: 0 16px 10px; color: var(--muted); font-size: 11px; }
+.pro-dialog { width: min(510px, calc(100% - 28px)); }
+.pro-upgrade { display: grid; gap: 14px; padding: 16px; color: #c7d0e0; font-size: 13px; }
+.pro-comparison { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pro-comparison section { padding: 10px; border: 1px solid #41495c; border-radius: 6px; }
+.pro-comparison section:last-child { border-color: #586d43; }
+.pro-comparison h3 { margin-bottom: 6px; font-weight: 700; color: #e5e8f0; }
+.pro-comparison ul { padding-inline-start: 16px; list-style: disc; }
+.pro-comparison li + li { margin-top: 4px; }
+.pro-upgrade .export-trigger { justify-self: end; }
 .atlas-section { min-width: 0; }
 .atlas-tabs, .regenerate, .export-actions .preset-button { display: flex; align-items: center; gap: 6px; }
 .atlas-preview {
@@ -488,6 +492,7 @@ button, select { cursor: pointer; }
   .app-icon { width: 26px; height: 26px; }
   .app-icon svg { width: 15px; height: 15px; }
   .header-actions { gap: 5px; }
+  .feedback-link { font-size: 10px; }
   .header-actions .export-trigger { padding: 7px; font-size: 11px; }
   .header-actions .export-trigger svg { display: none; }
 }

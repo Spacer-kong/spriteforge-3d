@@ -6,8 +6,16 @@ import { Viewport } from './components/Viewport';
 import type { ViewportHandle } from './components/Viewport';
 import { useTranslations } from './i18n/translations';
 import { useEditorStore } from './store/useEditorStore';
+import { isProEdition } from './core/edition';
+import feedbackTemplate from '../.github/ISSUE_TEMPLATE/feedback.md?raw';
 
 const ExportModal = lazy(() => import('./components/ExportModal').then(({ ExportModal }) => ({ default: ExportModal })));
+const feedbackQuery = new URLSearchParams({
+  title: '[Bug/Feedback] ',
+  template: 'feedback.md',
+  body: feedbackTemplate.split(/^---\s*$/m)[2].trim(),
+});
+const feedbackUrl = `https://github.com/${import.meta.env.VITE_FEEDBACK_REPO}/issues/new?${feedbackQuery}`;
 
 export default function App() {
   const t = useTranslations();
@@ -46,9 +54,10 @@ export default function App() {
       <header className="app-header flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="app-icon"><Box size={20} strokeWidth={2.2} /></div>
-          <h1>SpriteForge <span>3D</span></h1>
+          <h1>SpriteForge <span>3D</span>{isProEdition && <span className="pro-badge brand-pro">PRO</span>}</h1>
         </div>
         <div className="header-actions">
+          <a className="feedback-link" href={feedbackUrl} target="_blank" rel="noopener noreferrer">{t.feedback}</a>
           <div className="language-switch" role="group" aria-label={t.language}>
             <button type="button" lang="en" aria-pressed={language === 'en'} onClick={() => setLanguage('en')}>EN</button>
             <span aria-hidden="true">/</span>

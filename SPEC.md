@@ -53,7 +53,7 @@ src/
 │   ├── Viewport.tsx            # Canvas host, drag-and-drop overlay, playback scrubber
 │   ├── LeftPanel.tsx           # Demo model selector, clip selector, camera presets, rotation
 │   ├── RightPanel.tsx          # Resolution, outline, dithering, palette, lighting controls
-│   └── ExportModal.tsx         # Live sprite sheet preview, export config, Pro license gate
+│   └── ExportModal.tsx         # Live sprite sheet preview, export config, Free/Pro gate
 ├── types/
 │   └── engine.ts               # Shared TypeScript types for engine/exporter
 └── App.tsx
@@ -127,7 +127,6 @@ export interface EditorState {
   // UI & Debug
   bgMode: 'checker' | 'dark' | 'green';
   debugChannel: DebugChannel;      // Press 'D' to toggle 'final' <-> 'quad'
-  isProUnlocked: boolean;
 
   // Actions
   setModelMeta: (name: string, clips: AnimationClipMeta[]) => void;
@@ -301,4 +300,4 @@ uniform int uOutputMode;         // 0 = final, 1 = raw, 2 = outlineOnly, 3 = nor
 - **Day 3:** `captureFrame()` deterministic stepping + `SpriteExporter.ts` multi-angle atlas generator + live sheet preview modal.
 - **Day 4:** Normal Map sheet export + JSON metadata + ZIP download (`jszip`) + turntable GIF export (`gifenc`).
 - **Day 5:** UI polish, keyboard shortcuts (`Space` play/pause, `D` debug, drag-to-orbit yaw), responsive viewport.
-- **Day 6:** Lemon Squeezy License Key verification modal (local persistence) + production build optimization.
+- **Day 6:** Free and Pro build editions. Free previews all export settings and gates Pro-only downloads. Pro unlocks every export and includes a standalone offline HTML build.

@@ -4,14 +4,19 @@ import { readFile, readdir } from 'node:fs/promises';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv, parseSync } from 'vite';
+import JSZip from 'jszip';
+import { itchProductUrl } from './release-tools.mjs';
 import { smokeRelease } from './smoke-release.mjs';
+import { smokeFree, smokeOffline } from './smoke-editions.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const dist = join(root, 'dist');
 const npm = process.env.npm_execpath;
 if (!npm) throw new Error('Run this script with npm run verify:release.');
 const canary = `spriteforge-release-canary-${randomUUID()}`;
-const releaseEnv = { ...process.env, BUILD_TARGET: 'pages', VITE_DEV_BYPASS_KEY: canary };
+const releaseEnv = { ...process.env, BUILD_TARGET: 'pages', VITE_EDITION: 'free', VITE_DEV_BYPASS_KEY: canary };
+const webZip = join(root, 'release', 'spriteforge-3d-pro-itch.zip');
+const offlineZip = join(root, 'release', 'spriteforge-3d-pro-offline.zip');
 const checks = [];
 
 async function run(name, check) {
@@ -59,6 +64,7 @@ function importsThree(filename, code) {
 await run('a1. npm run typecheck', () => npmRun('typecheck'));
 const built = await run('a2. npm run build', () => npmRun('build', releaseEnv));
 const packaged = await run('a3. npm run package:itch', () => npmRun('package:itch', releaseEnv));
+const packagedPro = await run('a4. npm run package:pro', () => npmRun('package:pro', releaseEnv));
 
 await run('b. React Three.js imports', async () => {
   const files = await filesUnder(join(root, 'src/components'), /\.[cm]?[jt]sx?$/);
@@ -71,27 +77,35 @@ await run('b. React Three.js imports', async () => {
   return `0 direct imports in ${files.length} files`;
 });
 
-await run('c. Bundled bypass keys and localhost', async () => {
-  if (!built || !packaged) throw new Error('Both fresh build outputs are required for this check.');
+await run('c. Bundled legacy license markers, bypass keys and localhost', async () => {
+  if (!built || !packaged || !packagedPro) throw new Error('All fresh build outputs are required for this check.');
   const secrets = new Set([canary]);
   for (const mode of ['development', 'production']) {
     const key = loadEnv(mode, root, 'VITE_').VITE_DEV_BYPASS_KEY?.trim();
     if (key) secrets.add(key);
   }
   let count = 0;
+  function check(code, filename) {
+    if (/VITE_DEV_BYPASS_KEY|VITE_PRO_PRODUCT_ID|api\.lemonsqueezy\.com|\blocalhost\b|\b127\.0\.0\.1\b|\b0\.0\.0\.0\b|\[::1\]/i.test(code) ||
+        [...secrets].some((secret) => code.includes(secret) || code.includes(JSON.stringify(secret).slice(1, -1)))) {
+      throw new Error(`Found a legacy license, bypass, or loopback marker in ${filename}`);
+    }
+    count++;
+  }
   for (const directory of [dist, join(root, 'dist-itch')]) {
     const files = await filesUnder(directory, /\.[cm]?js$/);
     if (!files.length) throw new Error(`No JavaScript found in ${relative(root, directory)}`);
     for (const filename of files) {
-      const code = await readFile(filename, 'utf8');
-      if (/VITE_DEV_BYPASS_KEY|\blocalhost\b|\b127\.0\.0\.1\b|\b0\.0\.0\.0\b|\[::1\]/i.test(code) ||
-          [...secrets].some((secret) => code.includes(secret) || code.includes(JSON.stringify(secret).slice(1, -1)))) {
-        throw new Error(`Found a bypass or loopback marker in ${relative(root, filename)}`);
-      }
-      count++;
+      check(await readFile(filename, 'utf8'), relative(root, filename));
     }
   }
-  return `${count} chunks scanned across both targets, including a production bypass canary`;
+  for (const filename of [webZip, offlineZip]) {
+    const zip = await JSZip.loadAsync(await readFile(filename), { checkCRC32: true });
+    for (const file of zip.file(/\.(?:[cm]?js|html)$/)) {
+      check(await file.async('string'), file.name);
+    }
+  }
+  return `${count} files scanned across Free and Pro, including a legacy bypass canary`;
 });
 
 await run('d. Git ignore rules and environment template', () => {
@@ -127,6 +141,17 @@ await run('f. Production share card', async () => {
     }
   }
   return '1200 × 630 PNG and both image tags';
+});
+
+await run('g. Free downloads and Pro gate', async () => {
+  if (!built) throw new Error('A fresh Free Pages build is required.');
+  const checkout = itchProductUrl(loadEnv('production', root, 'VITE_').VITE_PRO_CHECKOUT_URL);
+  return smokeFree(root, checkout);
+});
+
+await run('h. Offline Pro file:// downloads', async () => {
+  if (!packagedPro) throw new Error('A fresh Pro offline ZIP is required.');
+  return smokeOffline(offlineZip);
 });
 
 console.log('\nRelease verification');

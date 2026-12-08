@@ -1,6 +1,6 @@
 import { AppError } from '../i18n/errors';
-import { hasStoredProLicense, requiresPro } from './license';
-import type { ExportKind } from './license';
+import { isProEdition, requiresPro } from './edition';
+import type { ExportKind } from './edition';
 import type { AnimationClipMeta, ExportParams, PixelResolution } from '../store/useEditorStore';
 import type { IPixelEngine } from '../types/engine';
 
@@ -265,15 +265,14 @@ export async function prepareDownload(
     directions: atlas.angles.length as ExportParams['directions'],
     includeNormalMap: Boolean(atlas.normal),
   };
-  const locked = requiresPro(kind, actual);
-  if (locked && !hasStoredProLicense()) return null;
+  if (!isProEdition && requiresPro(kind, actual)) return null;
   const [blob, name] = kind === 'zip'
     ? [await encodeZip(atlas, actual, job), `${atlas.baseName}.zip`]
     : kind === 'png'
       ? [await encodePng(atlas.color), `${atlas.baseName}_sheet.png`]
       : [await encodeGif(atlas, gif, job), `${atlas.baseName}_dir${gif.direction}.gif`];
   job.signal?.throwIfAborted();
-  return locked && !hasStoredProLicense() ? null : { blob, name };
+  return { blob, name };
 }
 
 export function downloadBlob(blob: Blob, filename: string): void {

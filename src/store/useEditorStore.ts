@@ -1,5 +1,4 @@
 import { create } from 'zustand';
-import { hasStoredProLicense } from '../core/license';
 import type { Language } from '../i18n/translations';
 
 export type CameraPreset = 'side' | 'isometric' | 'topdown' | 'front';
@@ -63,7 +62,6 @@ export interface EditorState {
 
   bgMode: 'checker' | 'dark' | 'green';
   debugChannel: DebugChannel;
-  isProUnlocked: boolean;
   language: Language;
 
   setModelMeta: (name: string, clips: AnimationClipMeta[], isDemo?: boolean) => void;
@@ -125,7 +123,6 @@ function readLanguage(): Language {
 export const useEditorStore = create<EditorState>()((set) => ({
   ...defaults,
   language: readLanguage(),
-  isProUnlocked: hasStoredProLicense(),
   modelName: '',
   isDemo: false,
   clips: [],

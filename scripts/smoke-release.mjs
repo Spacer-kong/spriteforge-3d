@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, extname, join, resolve } from 'node:path';
 import { setTimeout as pause } from 'node:timers/promises';
 
-async function findChromium() {
+export async function findChromium() {
   const candidates = [process.env.CHROME_PATH];
   for (const directory of [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA]) {
     if (directory) candidates.push(join(directory, 'Google', 'Chrome', 'Application', 'chrome.exe'));

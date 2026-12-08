@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Film, Image, LockKeyhole, RefreshCw, X } from 'lucide-react';
 import { createSpriteAtlas, downloadBlob, prepareDownload } from '../core/SpriteExporter';
-import { requiresPro } from '../core/license';
-import type { ExportKind } from '../core/license';
+import { isProEdition, requiresPro } from '../core/edition';
+import type { ExportKind } from '../core/edition';
 import { errorText } from '../i18n/errors';
 import { clipLabel, formatMessage, useTranslations } from '../i18n/translations';
 import { ProModal } from './ProModal';
@@ -28,7 +28,6 @@ export function ExportModal({ engine, onClose }: ExportModalProps) {
   const downloadJob = useRef<AbortController | null>(null);
   const modelName = useEditorStore((state) => state.modelName);
   const isDemo = useEditorStore((state) => state.isDemo);
-  const unlocked = useEditorStore((state) => state.isProUnlocked);
   const clips = useEditorStore((state) => state.clips);
   const clipIndex = useEditorStore((state) => state.activeClipIndex);
   const camera = useEditorStore((state) => state.camera);
@@ -86,7 +85,7 @@ export function ExportModal({ engine, onClose }: ExportModalProps) {
 
   async function download(kind: ExportKind) {
     if (!atlas || downloadJob.current) return;
-    if (!unlocked && requiresPro(kind, config)) {
+    if (!isProEdition && requiresPro(kind, config)) {
       setProOpen(true);
       return;
     }
@@ -99,10 +98,7 @@ export function ExportModal({ engine, onClose }: ExportModalProps) {
     try {
       const file = await prepareDownload(kind, atlas, config, { ...gif, direction: gifDirection }, job);
       if (file) downloadBlob(file.blob, file.name);
-      else {
-        useEditorStore.setState({ isProUnlocked: false });
-        setProOpen(true);
-      }
+      else setProOpen(true);
     } catch (failure) {
       if (!controller.signal.aborted) setError(failure);
     } finally {
@@ -114,8 +110,9 @@ export function ExportModal({ engine, onClose }: ExportModalProps) {
   const busy = Boolean(downloading || (!atlas && !error));
   const status = downloading === 'zip' ? t.packingZip
     : downloading === 'gif' ? t.encodingGif : downloading === 'png' ? t.encodingPng : t.generatingAtlas;
-  const proPreview = !unlocked && requiresPro('zip', config);
-  const badge = <span className="pro-badge">PRO</span>;
+  const proPreview = !isProEdition && requiresPro('zip', config);
+  const badge = !isProEdition && <span className="pro-badge">PRO</span>;
+  const proSuffix = isProEdition ? '' : ' · PRO';
 
   return (
     <>
@@ -131,7 +128,7 @@ export function ExportModal({ engine, onClose }: ExportModalProps) {
           <p>{isDemo ? t.demoName : modelName} <span>·</span> {clipIndex < 0 ? t.staticPose : clipLabel(t, request.clip.name, isDemo)}</p>
         </div>
         <div className="export-header-actions">
-          {unlocked ? <span className="pro-badge">{t.proUnlocked}</span> : (
+          {!isProEdition && (
             <button type="button" className="preset-button unlock-pro" onClick={() => setProOpen(true)}>
               <LockKeyhole size={13} /> {t.unlockPro}
             </button>
@@ -156,7 +153,7 @@ export function ExportModal({ engine, onClose }: ExportModalProps) {
                 update({ directions: count });
               }}>
                 {DIRECTIONS.map((value) => (
-                  <option key={value} value={value}>{value === 1 ? t.oneDirection : formatMessage(t.manyDirections, { count: value }) + ' · PRO'}</option>
+                  <option key={value} value={value}>{value === 1 ? t.oneDirection : formatMessage(t.manyDirections, { count: value }) + proSuffix}</option>
                 ))}
               </select>
             </label>
@@ -177,8 +174,8 @@ export function ExportModal({ engine, onClose }: ExportModalProps) {
                   update({ atlasFormat: format });
                 }}>
                 <option value="generic">Generic</option>
-                <option value="phaser">Phaser · PRO</option>
-                <option value="godot">Godot · PRO</option>
+                <option value="phaser">Phaser{proSuffix}</option>
+                <option value="godot">Godot{proSuffix}</option>
               </select>
             </label>
           </fieldset>
@@ -240,14 +237,14 @@ export function ExportModal({ engine, onClose }: ExportModalProps) {
           <Download size={15} /> {t.downloadZip} {proPreview && badge}
         </button>
         <button type="button" className="preset-button" disabled={!atlas || busy} onClick={() => void download('png')}>
-          <Image size={15} /> {t.downloadPng} {!unlocked && requiresPro('png', config) && badge}
+          <Image size={15} /> {t.downloadPng} {!isProEdition && requiresPro('png', config) && badge}
         </button>
         <button type="button" className="preset-button" disabled={!atlas || busy} onClick={() => void download('gif')}>
           <Film size={15} /> {t.downloadGif}
         </button>
       </footer>
     </dialog>
-    {proOpen && <ProModal onClose={() => setProOpen(false)} />}
+    {!isProEdition && proOpen && <ProModal onClose={() => setProOpen(false)} />}
     </>
   );
 }

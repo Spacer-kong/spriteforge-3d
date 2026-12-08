@@ -9,7 +9,16 @@
     "build": "vite build",
     "build:itch": "node scripts/build-itch.mjs",
     "package:itch": "node scripts/package-itch.mjs",
+    "package:pro": "node scripts/package-pro.mjs",
     "verify:release": "node scripts/verify-release.mjs",
+    "smoke:live": "node scripts/smoke-live.mjs",
+    "deploy:site": "node scripts/deploy-site.mjs",
+    "push:itch": "node scripts/push-itch.mjs",
+    "publish:site": "node scripts/publish-site.mjs",
+    "launch:hub": "node scripts/launch-hub.mjs",
+    "auto:launch": "node scripts/auto-launch.mjs",
+    "store:assets": "node scripts/generate-store-assets.mjs",
+    "record:demo": "node scripts/record-demo.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
@@ -28,8 +37,11 @@
     "@types/react-dom": "^18.3.7",
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "mediabunny": "^1.66.5",
+    "playwright-core": "^1.65.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "vite": "^8.4.1"
+    "vite": "^8.4.1",
+    "vite-plugin-singlefile": "^2.3.4"
   }
 }

@@ -3,35 +3,63 @@
 ## Before publishing
 
 - Use https://spriteforge-3d.pages.dev/ as the public HTTPS editor URL. Open it in a fresh browser and test model import, the four styles, a single-direction PNG, and a GIF.
-- Run `npm run verify:release`. Upload `release/spriteforge-3d-itch.zip` to the itch.io draft and test the browser embed.
+- Run `npm run store:assets` and `npm run verify:release`. Create a paid Downloadable itch.io product. Upload `release/spriteforge-3d-pro-offline.zip` first and add `release/spriteforge-3d-pro-itch.zip` as the optional self-hosted static build.
 - Set `VITE_SITE_URL` for Pages. Open the public share-image URL and check how the card appears on the intended channels.
-- Use `public/og-image.png` as the share cover. Capture an eight-direction color atlas, its matching normal atlas, and the 10-second demo below with the built-in knight. Label multi-direction and normal-map downloads as Pro.
-- Verify the purchase link and license flow before advertising paid access. The preset and export previews work in a free session.
+- Use `release/itch-store/` for the itch.io cover, screenshots, and preview loop. Keep `public/og-image.png` as the Pages share image.
+- Run `npm run publish:site` with the published itch.io product URL to set the upgrade link in the free editor.
+- Pro on itch.io: https://spacer-kong.itch.io/spriteforge-3d-pro
 
 ## itch.io
 
 **Title**  
-SpriteForge 3D
+SpriteForge 3D Pro
 
 **One-line summary**  
-Turn animated GLB models into crisp pixel art sprite sheets, normal maps, and GIFs in your browser.
+Turn GLB models into pixel sprites and normal maps with a single-file offline app. Try the free editor online first.
 
 **Description**
 
-> Drop a `.glb` or `.gltf` into SpriteForge 3D, or try the built-in knight. Pick a clip, set a camera angle, and adjust the palette, outline, or dither while the animation plays. Preview the full atlas before exporting.
+> **[Try SpriteForge 3D Free online](https://spriteforge-3d.pages.dev/)**
 >
-> - Import static or animated models locally in your browser.
-> - Switch between Classic RPG, GameBoy 1989, HD Pixel, and Clean Raw.
-> - Download a one-direction transparent PNG sheet or a looping GIF for free.
-> - Preview 4- and 8-direction sheets and matching normal maps. Pro unlocks these downloads and Phaser/Godot JSON.
+> Turn one animated GLB into crisp sprites for your 2D game. Start with the built-in knight, or import a `.glb` or `.gltf`. Tune the palette, outline, and camera while the animation plays, then check the full atlas before exporting.
 >
-> Open the full editor at https://spriteforge-3d.pages.dev/.
+> ### Free vs Pro
+>
+> - **Free online** — Try four pixel styles, preview multi-direction atlases and normal maps, and download single-direction PNGs or looping GIFs.
+> - **Pro download** — Export 4- and 8-direction sprite sheets, frame-aligned 2D normal maps, and Godot or Phaser atlas JSON. Buy once and keep the offline app.
+>
+> ### Download, extract, double-click
+>
+> 1. Download and extract `spriteforge-3d-pro-offline.zip`.
+> 2. Double-click `SpriteForge3D-Pro.html` to open it in your browser.
+> 3. Pick a style or import a model, then choose **Export sprites**.
+>
+> ### FAQ
+>
+> **Does it work without internet?** Yes. After downloading, the single HTML file runs offline in a desktop browser with WebGL 2 on Windows, macOS, or Linux. There is no installer, server, account, or activation.
+>
+> **Where do my models go?** Model processing and exports happen in your browser. For a `.gltf` with separate textures or a `.bin`, import the companion files alongside the model.
+>
+> **Can I host my own copy?** The optional static ZIP is included for self-hosting. Extract it and serve the folder from a static web server, keeping `index.html` and its asset paths together.
 
 **Suggested tags**  
-`tool`, `game-development`, `pixel-art`, `sprites`, `3d`, `generator`, `html5`
+`tool`, `game-development`, `pixel-art`, `sprites`, `3d`, `normal-map`, `gltf`
 
-**Embed settings**  
-1280 × 760, fullscreen enabled. Preview the upload at the embed size and at fullscreen before publishing. [itch.io HTML5 upload guide](https://itch.io/docs/creators/html5)
+**Classification**
+
+Tool
+
+**Kind of project**
+
+Downloadable
+
+**Base price**
+
+$12 USD
+
+**Early-bird sale**
+
+$9 USD for the first 14 days (25% off)
 
 ## X
 
